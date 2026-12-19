@@ -49,6 +49,8 @@ limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
 
+FINAL_BRASILEIRAO_ROUND = 38
+
 
 @router.get("/team-stats")
 @limiter.limit("100/minute")
@@ -601,14 +603,16 @@ async def get_atletas_unified(
     status_cache = store.load_json("status")
 
     next_rodada = rodada_atual + 1
-    proximo_jogo_cache = store.load_json(f"partidas:{next_rodada}")
-
-    if not proximo_jogo_cache:
-        proximo_jogo_cache = await fetch_partidas_from_cartola(
-            data_loader.request_handler, next_rodada
-        )
-        store.save_json(f"partidas:{next_rodada}", proximo_jogo_cache)
-        store.save_last_updated(f"partidas:{next_rodada}", datetime.now(UTC))
+    proximo_jogo_cache = None
+    if next_rodada <= FINAL_BRASILEIRAO_ROUND:
+        cache_key = f"partidas:{next_rodada}"
+        proximo_jogo_cache = store.load_json(cache_key)
+        if not proximo_jogo_cache:
+            proximo_jogo_cache = await fetch_partidas_from_cartola(
+                data_loader.request_handler, next_rodada
+            )
+            store.save_json(cache_key, proximo_jogo_cache)
+            store.save_last_updated(cache_key, datetime.now(UTC))
 
     atletas_df = store.load_dataframe("atletas")
     if atletas_df is None:

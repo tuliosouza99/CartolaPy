@@ -52,6 +52,18 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
     networks:
       - cartolapy
 
@@ -62,7 +74,8 @@ services:
     ports:
       - "8501:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - cartolapy
 

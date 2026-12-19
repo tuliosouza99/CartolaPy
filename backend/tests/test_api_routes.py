@@ -125,6 +125,38 @@ class TestTableResponseStructure:
         assert "data" in data
 
 
+@pytest.mark.parametrize("rodada_atual", [37, 38])
+def test_atletas_unified_loads_at_the_end_of_the_season(
+    fastapi_app, mock_redis_data, rodada_atual
+):
+    fastapi_app.state.redis_store.load_rodada_id.return_value = rodada_atual
+    mock_redis_data["pontuacoes"] = mock_redis_data["pontuacoes"].assign(
+        **dict.fromkeys(Scout.as_list(), 0)
+    )
+    get_partidas = AsyncMock(
+        return_value={
+            "partidas": [
+                {"partida_id": 1, "clube_casa_id": 264, "clube_visitante_id": 276}
+            ]
+        }
+    )
+    fastapi_app.state.data_loader.request_handler.make_get_request = get_partidas
+
+    response = TestClient(fastapi_app).get("/api/tables/atletas-unified")
+
+    assert response.status_code == 200
+    (atleta,) = response.json()["data"]
+    assert atleta["media"] == 8.0
+    if rodada_atual == 37:
+        get_partidas.assert_awaited_once_with(
+            "https://api.cartola.globo.com/partidas/38"
+        )
+        assert atleta["proximo_jogo"]["visitante_id"] == 276
+    else:
+        get_partidas.assert_not_awaited()
+        assert atleta["proximo_jogo"]["visitante_id"] == 0
+
+
 class TestPagination:
     @pytest.fixture
     def fastapi_app_with_mock_data(self, fastapi_app):
